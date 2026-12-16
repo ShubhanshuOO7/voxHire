@@ -7,6 +7,7 @@ CREATE TYPE "InterviewStatus" AS ENUM ('Pre', 'InProgress', 'Done');
 -- CreateTable
 CREATE TABLE "Interview" (
     "id" TEXT NOT NULL,
+    "githubUrl" TEXT NOT NULL,
     "Status" "InterviewStatus" NOT NULL,
     "Score" INTEGER NOT NULL DEFAULT 0,
 
@@ -19,6 +20,7 @@ CREATE TABLE "Message" (
     "message" TEXT NOT NULL,
     "type" "MessageType" NOT NULL,
     "InterviewId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Message_pkey" PRIMARY KEY ("id")
 );

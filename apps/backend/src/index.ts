@@ -7,7 +7,7 @@ import {singleUpload } from "./multer.js";
 import path from "path";
 import {extractText,getDocumentProxy} from "unpdf"
 import { socketHandler } from "./socket.js";
-import {prisma} from "./db.js"
+import {prisma} from "db/client"
 import {preLlama} from "./Llama/Llama.js"
 import { ttsFunction } from "./audioTts/ttsFunction.js";
 import { any, string } from "zod";

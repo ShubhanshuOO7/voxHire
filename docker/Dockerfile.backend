@@ -1,0 +1,20 @@
+FROM oven/bun:1
+
+WORKDIR /app
+
+# 1. Only the files that define dependencies (this layer stays cached until they change)
+COPY package.json bun.lock turbo.json ./
+COPY apps/backend/package.json ./apps/backend/package.json
+COPY packages/db/package.json ./packages/db/package.json
+
+RUN bun install --frozen-lockfile
+
+# 2. Now the rest of the source (changes often, so it comes after install)
+COPY . .
+
+# 3. Generate the Prisma client with the installed Prisma 7
+RUN bun run db:generate
+
+EXPOSE 8000
+
+CMD ["bun", "run", "start:backend"]

@@ -4,19 +4,31 @@ import { Button } from "./ui/button";
 import { BACKEND_URL } from "@/lib/config";
 import toWav from "audiobuffer-to-wav";
 import { useEffect, useRef, useState } from "react";
-type VoiceState = "aiResponse" | "userResponse";
+type VoiceState = "aiResponse" | "userResponse" | "waiting";
 
 const InterviewSession = ({ interviewId }: { interviewId: string }) => {
   const [voiceState, setVoicestate] = useState<VoiceState>("aiResponse");
+  const [isInterviewStarted, setIsInterviewStarted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const collectedAudio = useRef<Blob[]>([]);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startInterview = () => {
+    setIsLoading(true);
     socketRef.current = new WebSocket("ws://localhost:8080");
     console.log("socket connected");
+
+    socketRef.current.onerror = () => {
+      console.error("WebSocket error");
+      setIsLoading(false);
+    };
+
     socketRef.current.onopen = async () => {
+      setIsLoading(false);
+      setIsInterviewStarted(true);
+      setVoicestate("waiting");
       //   try {
       //     const filename = await axios.get(`${BACKEND_URL}/api/v1/user/firstAud`);
       //     const audio = filename.data;
@@ -147,8 +159,8 @@ const InterviewSession = ({ interviewId }: { interviewId: string }) => {
         socketRef.current?.send(finalBlob);
         collectedAudio.current = [];
         console.log("📤 Sent audio to backend");
+        setVoicestate("waiting");
       }, 5000);
-      setVoicestate("aiResponse");
       // console.log(wavBlob)
       // formData.append("blob",wavBlob)
       // const res = await axios.post(`${BACKEND_URL}/api/v1/user/blob`,formData,{
@@ -174,50 +186,119 @@ const InterviewSession = ({ interviewId }: { interviewId: string }) => {
     },
   });
   return (
-    // try to put these vad.start after socker connection and try to put these socket render on clicking start
     <div>
-      <div className="h-screen grid flex justify-center items-center grid-cols-2 bg-indigo-200">
-        <div className="ml-20">
-          <div className="font-bold text-4xl">
-            Practice interviews with AI. <br /> Get interview-ready.
-          <audio
-            ref={audioRef}
-            onPlay={() => {
-              vad.pause();
-              console.log(`Voice state at onplay -> ${voiceState}`);
-            }}
-            onEnded={async () => {
-              console.log("🤖 AI finished speaking");
-              console.log("🎤 Starting VAD...");
-              try {
-                await vad.start();
-                console.log("✅ VAD started successfully");
-              } catch (error) {
-                console.error("❌ VAD start failed:", error);
-              }
-            }}
-          />
+      <audio
+        ref={audioRef}
+        onPlay={() => {
+          vad.pause();
+          console.log(`Voice state at onplay -> ${voiceState}`);
+        }}
+        onEnded={async () => {
+          console.log("🤖 AI finished speaking");
+          console.log("🎤 Starting VAD...");
+          try {
+            await vad.start();
+            console.log("✅ VAD started successfully");
+          } catch (error) {
+            console.error("❌ VAD start failed:", error);
+          }
+        }}
+      />
+      {!isInterviewStarted ? (
+        <div className="h-screen grid flex justify-center items-center grid-cols-2 bg-indigo-200">
+          <div className="ml-20">
+            <div className="font-bold text-4xl">
+              Practice interviews with AI. <br /> Get interview-ready.
+            </div>
+            <div className="mt-4">
+            <span className="font-semibold">Prepare for real-world interviews with your personal AI interviewer. Answer role-specific questions,build confidence, and get instant AI-powered feedback to improve your skills and land your dream job.</span>
+            </div>
+            <div className="mt-10">
+            <Button
+              className="bg-indigo-600"
+              onClick={() => {
+                startInterview();
+                vad.pause();
+                setVoicestate("userResponse");
+              }}
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <span>Connecting...</span>
+                </div>
+              ) : (
+                "Start an AI interview"
+              )}
+            </Button>
+            </div>
           </div>
-          <div className="mt-4">
-          <span className="font-semibold">Prepare for real-world interviews with your personal AI interviewer. Answer role-specific questions,build confidence, and get instant AI-powered feedback to improve your skills and land your dream job.</span>
-          </div>
-          <div className="mt-10">
-          {/* <Button onClick={vad.pause}>Stop</Button> */}
-          <Button className="bg-indigo-600"  
-            onClick={() => {
-              startInterview();
-              vad.pause();
-              setVoicestate("userResponse");
-            }}
-          >
-            Start an AI interview
-          </Button>
+          <div>
+            <img className="h-100px w-xl  mx-3" src="/public/voxHire.png" alt="AI interviewer"/>
           </div>
         </div>
-        <div>
-          <img className="h-100px w-xl  mx-3" src="/public/voxHire.png" alt="AI interviewer"/>
+      ) : (
+        <div className="h-screen bg-gray-900 flex flex-col items-center justify-center p-8">
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold text-white mb-2">AI Interview Session</h1>
+            <p className="text-gray-400">
+              {voiceState === "aiResponse" ? "AI is speaking..." : voiceState === "waiting" ? "AI is thinking..." : "Your turn to speak"}
+            </p>
+          </div>
+          <div className="bg-gray-800 rounded-xl p-8 max-w-2xl w-full">
+            <div className="flex items-center justify-center mb-6">
+              {voiceState === "aiResponse" ? (
+                <div className="flex gap-2">
+                  {[...Array(5)].map((_, i) => (
+                    <div
+                      key={i}
+                      className="w-3 h-12 bg-blue-500 rounded-full animate-bounce"
+                      style={{ animationDelay: `${i * 100}ms` }}
+                    ></div>
+                  ))}
+                </div>
+              ) : voiceState === "waiting" ? (
+                <div className="flex gap-2">
+                  {[...Array(3)].map((_, i) => (
+                    <div
+                      key={i}
+                      className="w-4 h-4 bg-yellow-500 rounded-full animate-bounce"
+                      style={{ animationDelay: `${i * 150}ms` }}
+                    ></div>
+                  ))}
+                </div>
+              ) : (
+                <div className="w-16 h-16 bg-green-500 rounded-full animate-pulse"></div>
+              )}
+            </div>
+            <div className="text-center">
+              <p className="text-white text-lg mb-4">
+                {voiceState === "aiResponse" ? "Listening to AI response" : voiceState === "waiting" ? "Waiting for AI response..." : "Please answer the question"}
+              </p>
+              <Button
+                className="bg-red-600 hover:bg-red-700"
+                onClick={() => {
+                  setIsInterviewStarted(false);
+                  socketRef.current?.close();
+                  window.speechSynthesis.cancel();
+                  vad.pause();
+                  if (audioRef.current) {
+                    audioRef.current.pause();
+                    audioRef.current.currentTime = 0;
+                  }
+                  if (silenceTimer.current) {
+                    clearTimeout(silenceTimer.current);
+                    silenceTimer.current = null;
+                  }
+                }}
+              >
+                End Interview
+              </Button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
