@@ -10,7 +10,7 @@ export function App() {
     <div>
       <BrowserRouter>
         <Routes>
-          <Route path="/Form" element={<Form/>}/>
+          <Route path="/" element={<Form/>}/>
           <Route path="/interview" element={<Interview/>}/>
           <Route path="/Result" element={<Result/>}/>
         </Routes>
